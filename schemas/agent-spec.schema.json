@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orioninc.example/schemas/agentops/v1alpha1/agent-spec.json",
+  "title": "Orion AgentOps AgentSpec (POC subset)",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {"const": "agentops.orion.io/v1alpha1"},
+    "kind": {"const": "AgentSpec"},
+    "metadata": {
+      "type": "object",
+      "required": ["name", "version", "source"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "description": {"type": ["string", "null"]},
+        "labels": {"type": "object"},
+        "source": {
+          "type": "object",
+          "required": ["platform", "exportedAt"],
+          "properties": {
+            "platform": {"const": "azure-foundry"},
+            "project": {"type": ["string", "null"]},
+            "endpoint": {"type": ["string", "null"]},
+            "agentId": {"type": ["string", "null"]},
+            "exportedAt": {"type": "string"}
+          }
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["model", "instructions", "instructionsSha256", "tools", "knowledge", "guardrails"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"type": "string"},
+        "model": {
+          "type": "object",
+          "required": ["name", "parameters"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "parameters": {"type": "object"}
+          }
+        },
+        "instructions": {"type": "string"},
+        "instructionsSha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "tools": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {"type": "object", "required": ["type"], "properties": {"type": {"type": "string"}}}
+        },
+        "knowledge": {
+          "type": "array",
+          "items": {"type": "object", "required": ["type"]}
+        },
+        "guardrails": {
+          "type": "object",
+          "required": ["readable"],
+          "properties": {"readable": {"type": "boolean"}, "raiPolicyName": {"type": ["string", "null"]}}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,102 @@
+name: AgentOps Foundry (read-only POC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent_name:
+        description: "Foundry agent name (blank = auto-pick the HR agent)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "manifests/**"
+      - "agentops/**"
+      - "schemas/**"
+      - "evals/**"
+      - "config/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentops-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate manifests, unit tests, POC eval gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Unit tests (offline, no Azure)
+        run: python -m pytest -q
+      - name: Validate committed manifests against schema
+        run: python -m agentops validate --allow-empty
+      - name: POC eval gate (placeholder - stub responses)
+        run: python -m agentops eval --threshold 0.8
+
+  live-readonly:
+    name: Export + drift check against live Foundry (read-only)
+    needs: validate
+    # Fork PRs get no OIDC token or secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Optional fallback. Leave the secret unset to use OIDC federated credentials (preferred).
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Azure login (OIDC federated credential)
+        if: env.AZURE_CLIENT_SECRET == ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Export live agent to manifest (GET requests only)
+        run: |
+          mkdir -p out
+          python -m agentops export --agent-name "${{ github.event.inputs.agent_name }}" --out out/live.yaml
+
+      - name: Validate exported manifest
+        run: python -m agentops validate out/live.yaml
+
+      - name: Drift check (live vs manifest committed in Git)
+        run: |
+          set -o pipefail
+          NAME=$(python -c "import yaml;print(yaml.safe_load(open('out/live.yaml'))['metadata']['name'])")
+          python -m agentops drift --agent-name "$NAME" --manifest "manifests/${NAME}.yaml" 2>&1 | tee out/drift.txt
+
+      - name: Publish drift report to job summary
+        if: always()
+        run: |
+          if [ -f out/drift.txt ]; then
+            { echo '### AgentOps drift check'; echo '```diff'; cat out/drift.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload exported manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundry-agent-manifest
+          path: out/
+          if-no-files-found: ignore

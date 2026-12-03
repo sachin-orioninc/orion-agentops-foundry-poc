@@ -1,0 +1,26 @@
+{
+  "object": "agent",
+  "id": "asst_sample_hr",
+  "name": "HRAssistant",
+  "versions": {
+    "latest": {
+      "object": "agent.version",
+      "id": "HRAssistant:3",
+      "name": "HRAssistant",
+      "version": "3",
+      "description": "SAMPLE FIXTURE - not the real agent",
+      "metadata": {"owner": "hr-platform"},
+      "definition": {
+        "kind": "prompt",
+        "model": "gpt-4o",
+        "instructions": "You are an HR assistant.\nAnswer policy questions using the knowledge base only.",
+        "temperature": 0.2,
+        "top_p": 0.9,
+        "tools": [
+          {"type": "file_search", "vector_store_ids": ["vs_hr_policies"]},
+          {"type": "mcp", "server_label": "hris", "server_url": "https://example.invalid/mcp", "headers": {"Authorization": "Bearer SHOULD-BE-REDACTED"}}
+        ]
+      }
+    }
+  }
+}

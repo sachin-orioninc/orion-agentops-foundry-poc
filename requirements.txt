@@ -1,0 +1,5 @@
+azure-identity>=1.17
+requests>=2.31
+PyYAML>=6.0
+jsonschema>=4.21
+pytest>=8.0

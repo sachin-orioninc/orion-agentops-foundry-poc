@@ -1,0 +1,11 @@
+# Non-secret target details. The client secret is never stored here.
+platform: azure-foundry
+tenantId: null            # supplied via AZURE_TENANT_ID (GitHub secret) - not known to this repo
+subscriptionId: 53b45952-0bb8-4260-9e1f-1df1718edeb9
+servicePrincipalClientId: 33e498ab-8570-47de-b55c-8e2ace6bea83
+foundryAccount: test-foundry-resource1411
+foundryProject: rg-test-foundry1-proj
+# Override with FOUNDRY_PROJECT_ENDPOINT if the derived endpoint is wrong.
+projectEndpoint: https://test-foundry-resource1411.services.ai.azure.com/api/projects/rg-test-foundry1-proj
+agentNamePattern: "(?i)\\bhr\\b|human[ _-]?resources"   # used only when --agent-name is not given
+manifestDir: manifests
